@@ -18,6 +18,9 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     const signal = AbortSignal.timeout(CloudflareSpeedtestProvider.EXECUTION_TIMEOUT_MS);
 
     try {
+      // Warm up the connection so TLS setup does not inflate the ping average.
+      await this.measure('/__down?bytes=0', signal);
+
       let ping = 0;
 
       for (let attempt = 0; attempt < CloudflareSpeedtestProvider.PING_ATTEMPTS; attempt += 1) {
