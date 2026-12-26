@@ -15,7 +15,7 @@
 
 Network Monitor is a small application for tracking the quality of an internet connection over time. It runs a speed test (the [Ookla Speedtest CLI](https://www.speedtest.net/apps/cli) or Cloudflare) on a configurable schedule (by default every 30 minutes), stores the results in a local SQLite database and presents them on a dashboard with charts and averages for a selected time range. It's designed to be minimal and easy to run in a container.
 
-- Measures download speed, upload speed, ping and packet loss.
+- Measures download speed, upload speed and ping, plus packet loss with the Ookla provider.
 - Keeps the full measurement history in a local SQLite database.
 - Provides a simple dashboard for browsing the collected data.
 
