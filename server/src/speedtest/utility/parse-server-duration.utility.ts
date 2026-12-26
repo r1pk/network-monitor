@@ -1,21 +1,8 @@
+const SERVER_DURATION_PATTERN = /\bcf(?:Req|Speed)\w*;\s*dur=([\d.]+)/gi;
+
 export const parseServerDuration = (response: Response): number => {
-  const header = response.headers.get('server-timing');
+  const header = response.headers.get('server-timing') ?? '';
+  const matches = [...header.matchAll(SERVER_DURATION_PATTERN)];
 
-  if (!header) {
-    return 0;
-  }
-
-  const requestDuration = header.match(/(?:^|,\s*)cfReq(?:uest)?Dur(?:ation)?;\s*dur=([0-9.]+)/i);
-
-  if (requestDuration) {
-    return Number(requestDuration[1]);
-  }
-
-  let duration = 0;
-
-  for (const match of header.matchAll(/(?:^|,\s*)cfSpeed[a-zA-Z]*;\s*dur=([0-9.]+)/gi)) {
-    duration += Number(match[1]);
-  }
-
-  return duration;
+  return matches.reduce((total, match) => total + Number(match[1]), 0);
 };
