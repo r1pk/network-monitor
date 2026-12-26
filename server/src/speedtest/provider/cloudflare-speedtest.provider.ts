@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import type { SnapshotData } from '../../snapshot/type/snapshot-data.type';
 import type { Measurement } from '../type/measurement.type';
+import { median } from '../utility/median.utility';
+import { parseServerDuration } from '../utility/parse-server-duration.utility';
 import { SpeedtestProvider } from './speedtest-provider';
 
 @Injectable()
@@ -56,7 +58,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       samples.push(sample);
     }
 
-    return CloudflareSpeedtestProvider.median(samples);
+    return median(samples);
   }
 
   private async measureDownloadSpeed(signal: AbortSignal): Promise<number> {
@@ -70,7 +72,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       samples.push(sample);
     }
 
-    return CloudflareSpeedtestProvider.median(samples);
+    return median(samples);
   }
 
   private async measureUploadSpeed(signal: AbortSignal, ping: number): Promise<number> {
@@ -91,7 +93,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       samples.push(sample);
     }
 
-    return CloudflareSpeedtestProvider.median(samples);
+    return median(samples);
   }
 
   private async measureRequest(url: string, signal: AbortSignal, init?: RequestInit): Promise<Measurement> {
@@ -103,7 +105,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     }
 
     const responseAt = performance.now();
-    const serverDuration = CloudflareSpeedtestProvider.getServerDuration(response);
+    const serverDuration = parseServerDuration(response);
     const body = await response.arrayBuffer();
 
     return {
@@ -114,34 +116,5 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       },
       bytes: body.byteLength,
     };
-  }
-
-  private static getServerDuration(response: Response): number {
-    const header = response.headers.get('server-timing');
-
-    if (!header) {
-      return 0;
-    }
-
-    const requestDuration = header.match(/(?:^|,\s*)cfReq(?:uest)?Dur(?:ation)?;\s*dur=([0-9.]+)/i);
-
-    if (requestDuration) {
-      return Number(requestDuration[1]);
-    }
-
-    let duration = 0;
-
-    for (const match of header.matchAll(/(?:^|,\s*)cfSpeed[a-zA-Z]*;\s*dur=([0-9.]+)/gi)) {
-      duration += Number(match[1]);
-    }
-
-    return duration;
-  }
-
-  private static median(values: number[]): number {
-    const sorted = [...values].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-
-    return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
   }
 }
