@@ -5,7 +5,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 
 import { SnapshotService } from '../../snapshot/service/snapshot.service';
-import { SpeedtestService } from '../service/speedtest.service';
+import { SpeedtestProvider } from '../provider/speedtest-provider';
 import configuration from '../speedtest.config';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class SpeedtestScheduler implements OnApplicationBootstrap {
 
   constructor(
     private readonly snapshotService: SnapshotService,
-    private readonly speedtestService: SpeedtestService,
+    private readonly speedtestProvider: SpeedtestProvider,
     private readonly schedulerRegistry: SchedulerRegistry,
     @Inject(configuration.KEY)
     private readonly config: ConfigType<typeof configuration>,
@@ -33,29 +33,19 @@ export class SpeedtestScheduler implements OnApplicationBootstrap {
 
   async run(): Promise<void> {
     try {
-      const result = await this.speedtestService.run();
+      const result = await this.speedtestProvider.run();
 
-      if (result === null) {
-        await this.snapshotService.create({
+      await this.snapshotService.create(
+        result ?? {
+          provider: this.config.provider,
           download: null,
           upload: null,
           ping: null,
           loss: null,
           host: null,
           url: null,
-        });
-
-        return;
-      }
-
-      await this.snapshotService.create({
-        download: result.download.bandwidth,
-        upload: result.upload.bandwidth,
-        ping: result.ping.latency,
-        loss: result.packetLoss,
-        host: result.server.host,
-        url: result.result.url,
-      });
+        },
+      );
     } catch (error) {
       this.logger.error('Failed to execute scheduled speedtest', error);
     }
