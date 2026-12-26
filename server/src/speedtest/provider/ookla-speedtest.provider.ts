@@ -45,7 +45,7 @@ export class OoklaSpeedtestProvider extends SpeedtestProvider {
           });
         } catch (error) {
           if (error instanceof Error) {
-            this.logger.warn(`Speedtest measurement failed: ${error.message}`);
+            this.logger.warn(`Ookla measurement failed: ${error.message}`);
           }
 
           return resolve(null);
