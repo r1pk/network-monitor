@@ -1,4 +1,8 @@
 export type Measurement = {
-  duration: number;
+  duration: {
+    response: number;
+    transfer: number;
+    server: number;
+  };
   bytes: number;
 };

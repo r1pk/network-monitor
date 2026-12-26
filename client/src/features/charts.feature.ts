@@ -1,7 +1,6 @@
 import uPlot from 'uplot';
 
 import { getSnapshots } from '../api/client';
-import { MISSING_VALUE_LABEL } from '../constants/missing-value-label.constant';
 import { SNAPSHOT_METRIC_UNITS } from '../constants/snapshot-metric-units.constant';
 import type { Section } from '../interfaces/section.interface';
 import type { FilterState } from '../types/filter-state.type';
@@ -9,6 +8,7 @@ import type { Snapshot } from '../types/snapshot.type';
 import type { SnapshotMetricUnit } from '../types/snapshot-metric-unit.type';
 import type { SnapshotMetricKey } from '../types/snapshot-metrics.type';
 import { convertBytesToMegabits } from '../utilities/convert-bytes-to-megabits.utility';
+import { formatNumericValue } from '../utilities/format-numeric-value.utility';
 
 export class Charts implements Section {
   private static readonly AXIS_COLOR = 'oklch(44.2% 0.017 285.786)';
@@ -61,6 +61,7 @@ export class Charts implements Section {
   }
 
   private createChart(element: HTMLElement, unit: SnapshotMetricUnit, legend: HTMLElement | null): uPlot {
+    const digits = unit === 'Mbps' ? 0 : 2;
     const fill = (self: uPlot): CanvasGradient | string => {
       const { top, height } = self.bbox;
 
@@ -104,7 +105,7 @@ export class Charts implements Section {
           points: { show: false },
           stroke: Charts.LINE_COLOR,
           fill: fill,
-          value: (_self, value) => value ?? MISSING_VALUE_LABEL,
+          value: (_self, value) => formatNumericValue(value ?? null, digits),
           paths: uPlot.paths.spline?.(),
         },
       ],
