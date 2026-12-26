@@ -10,9 +10,10 @@ import { SpeedtestProvider } from './speedtest-provider';
 export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   private static readonly EXECUTION_TIMEOUT_MS = 120_000;
   private static readonly BASE_URL = 'https://speed.cloudflare.com';
+  private static readonly WARMUP_BYTES = 10_000;
   private static readonly DOWNLOAD_BYTES = 10_000_000;
   private static readonly UPLOAD_BYTES = 5_000_000;
-  private static readonly PING_ATTEMPTS = 7;
+  private static readonly PING_ATTEMPTS = 5;
   private static readonly SPEED_ATTEMPTS = 3;
 
   private readonly logger = new Logger(CloudflareSpeedtestProvider.name);
@@ -22,7 +23,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
 
     try {
       // Warm up the connection so TLS setup does not inflate ping samples.
-      await this.measureRequest('/__down?bytes=0', signal);
+      await this.measureRequest(`/__down?bytes=${CloudflareSpeedtestProvider.WARMUP_BYTES}`, signal);
 
       const ping = await this.measureLatency(signal);
       const download = await this.measureDownloadSpeed(signal);
