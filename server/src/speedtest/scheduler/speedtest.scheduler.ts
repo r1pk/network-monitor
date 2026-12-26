@@ -37,6 +37,7 @@ export class SpeedtestScheduler implements OnApplicationBootstrap {
 
       await this.snapshotService.create(
         result ?? {
+          provider: this.config.provider,
           download: null,
           upload: null,
           ping: null,

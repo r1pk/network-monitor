@@ -32,6 +32,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       });
 
       return {
+        provider: 'cloudflare',
         download: download.bytes / (download.duration / 1000),
         upload: CloudflareSpeedtestProvider.UPLOAD_BYTES / (upload.duration / 1000),
         ping: ping / CloudflareSpeedtestProvider.PING_ATTEMPTS,

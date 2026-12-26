@@ -1,4 +1,5 @@
 export type SnapshotData = {
+  provider: string;
   download: number | null;
   upload: number | null;
   ping: number | null;

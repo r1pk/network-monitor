@@ -35,6 +35,7 @@ export class OoklaSpeedtestProvider extends SpeedtestProvider {
           const result = JSON.parse(stdout) as SpeedtestResult;
 
           return resolve({
+            provider: 'ookla',
             download: result.download.bandwidth,
             upload: result.upload.bandwidth,
             ping: result.ping.latency,

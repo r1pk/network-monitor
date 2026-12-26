@@ -5,6 +5,9 @@ export class Snapshot {
   @PrimaryGeneratedColumn()
   id!: number;
 
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  provider: string | null = null;
+
   @Column({ type: 'float', nullable: true })
   download: number | null = null;
 
