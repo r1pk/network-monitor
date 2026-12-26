@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import type { SnapshotData } from '../../snapshot/type/snapshot-data.type';
+import type { Measurement } from '../type/measurement.type';
 import { SpeedtestProvider } from './speedtest-provider';
 
 @Injectable()
@@ -9,7 +10,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   private static readonly BASE_URL = 'https://speed.cloudflare.com';
   private static readonly DOWNLOAD_BYTES = 10_000_000;
   private static readonly UPLOAD_BYTES = 5_000_000;
-  private static readonly PING_ATTEMPTS = 3;
+  private static readonly PING_ATTEMPTS = 5;
 
   private readonly logger = new Logger(CloudflareSpeedtestProvider.name);
 
@@ -17,14 +18,23 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     const signal = AbortSignal.timeout(CloudflareSpeedtestProvider.EXECUTION_TIMEOUT_MS);
 
     try {
-      const ping = await this.measurePing(signal);
-      const download = await this.measureDownload(signal);
-      const upload = await this.measureUpload(signal);
+      let ping = 0;
+
+      for (let attempt = 0; attempt < CloudflareSpeedtestProvider.PING_ATTEMPTS; attempt += 1) {
+        ping += (await this.measure('/__down?bytes=0', signal)).duration;
+      }
+
+      const download = await this.measure(`/__down?bytes=${CloudflareSpeedtestProvider.DOWNLOAD_BYTES}`, signal);
+      const upload = await this.measure('/__up', signal, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: new Uint8Array(CloudflareSpeedtestProvider.UPLOAD_BYTES),
+      });
 
       return {
-        download,
-        upload,
-        ping,
+        download: download.bytes / (download.duration / 1000),
+        upload: upload.bytes / (upload.duration / 1000),
+        ping: ping / CloudflareSpeedtestProvider.PING_ATTEMPTS,
         loss: null,
         host: 'speed.cloudflare.com',
         url: null,
@@ -38,55 +48,16 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     }
   }
 
-  private async measurePing(signal: AbortSignal): Promise<number> {
-    const latencies: number[] = [];
-
-    for (let attempt = 0; attempt < CloudflareSpeedtestProvider.PING_ATTEMPTS; attempt += 1) {
-      const startedAt = performance.now();
-      const response = await fetch(`${CloudflareSpeedtestProvider.BASE_URL}/__down?bytes=0`, { signal });
-
-      this.ensureSuccessfulResponse(response);
-      await response.arrayBuffer();
-      latencies.push(performance.now() - startedAt);
-    }
-
-    const totalLatency = latencies.reduce((total, latency) => total + latency, 0);
-
-    return totalLatency / latencies.length;
-  }
-
-  private async measureDownload(signal: AbortSignal): Promise<number> {
+  private async measure(url: string, signal: AbortSignal, init?: RequestInit): Promise<Measurement> {
     const startedAt = performance.now();
-    const response = await fetch(
-      `${CloudflareSpeedtestProvider.BASE_URL}/__down?bytes=${CloudflareSpeedtestProvider.DOWNLOAD_BYTES}`,
-      { signal },
-    );
+    const response = await fetch(`${CloudflareSpeedtestProvider.BASE_URL}${url}`, { ...init, signal });
 
-    this.ensureSuccessfulResponse(response);
-    const body = await response.arrayBuffer();
-
-    return body.byteLength / ((performance.now() - startedAt) / 1000);
-  }
-
-  private async measureUpload(signal: AbortSignal): Promise<number> {
-    const body = new Uint8Array(CloudflareSpeedtestProvider.UPLOAD_BYTES);
-    const startedAt = performance.now();
-    const response = await fetch(`${CloudflareSpeedtestProvider.BASE_URL}/__up`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/octet-stream' },
-      body,
-      signal,
-    });
-
-    this.ensureSuccessfulResponse(response);
-    await response.arrayBuffer();
-
-    return body.byteLength / ((performance.now() - startedAt) / 1000);
-  }
-
-  private ensureSuccessfulResponse(response: Response): void {
     if (!response.ok) {
       throw new Error(`Cloudflare responded with HTTP ${response.status}`);
     }
+
+    const body = await response.arrayBuffer();
+
+    return { duration: performance.now() - startedAt, bytes: body.byteLength };
   }
 }
