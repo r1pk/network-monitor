@@ -13,7 +13,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   private static readonly WARMUP_BYTES = 10_000;
   private static readonly DOWNLOAD_BYTES = 10_000_000;
   private static readonly UPLOAD_BYTES = 5_000_000;
-  private static readonly PING_ATTEMPTS = 5;
+  private static readonly PING_ATTEMPTS = 3;
   private static readonly SPEED_ATTEMPTS = 3;
 
   private readonly logger = new Logger(CloudflareSpeedtestProvider.name);
