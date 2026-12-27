@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigType } from '@nestjs/config';
 
 import type { SnapshotData } from '../../snapshot/type/snapshot-data.type';
+import configuration from '../speedtest.config';
 import { median } from '../utility/median.utility';
 import { parseServerDuration } from '../utility/parse-server-duration.utility';
 import { SpeedtestProvider } from './speedtest-provider';
@@ -11,13 +13,18 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   private static readonly BASE_URL = 'https://speed.cloudflare.com';
   private static readonly WARMUP_BYTES = 10_000;
   private static readonly DOWNLOAD_STREAMS = 2;
-  private static readonly DOWNLOAD_BYTES = 7_000_000;
   private static readonly DOWNLOAD_RAMP_UP_FRACTION = 0.5;
   private static readonly UPLOAD_STREAMS = 2;
-  private static readonly UPLOAD_BYTES = 8_000_000;
   private static readonly PING_ATTEMPTS = 3;
 
   private readonly logger = new Logger(CloudflareSpeedtestProvider.name);
+
+  constructor(
+    @Inject(configuration.KEY)
+    private readonly config: ConfigType<typeof configuration>,
+  ) {
+    super();
+  }
 
   public async run(): Promise<SnapshotData | null> {
     const signal = AbortSignal.timeout(CloudflareSpeedtestProvider.EXECUTION_TIMEOUT_MS);
@@ -80,7 +87,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   }
 
   private async measureDownloadStream(signal: AbortSignal): Promise<number> {
-    const url = `/__down?bytes=${CloudflareSpeedtestProvider.DOWNLOAD_BYTES}`;
+    const url = `/__down?bytes=${this.config.bytes.download}`;
     const response = await this.request(url, signal);
 
     if (!response.body) {
@@ -113,7 +120,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   }
 
   private async measureUploadSpeed(signal: AbortSignal, ping: number): Promise<number> {
-    const body = new Uint8Array(CloudflareSpeedtestProvider.UPLOAD_BYTES);
+    const body = new Uint8Array(this.config.bytes.upload);
     const startedAt = performance.now();
     const responses = await Promise.all(
       Array.from({ length: CloudflareSpeedtestProvider.UPLOAD_STREAMS }, async () => {

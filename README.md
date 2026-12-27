@@ -57,6 +57,8 @@ Everything is set through environment variables. Each variable has a sensible de
 | `SPEEDTEST_PROVIDER` | `ookla` | Measurement provider: `ookla` (Ookla Speedtest CLI) or `cloudflare` (HTTP speed test against `speed.cloudflare.com`). With `cloudflare`, `SPEEDTEST_CLI_ARGS` is ignored and packet loss is not measured (stored as empty). An invalid value stops the application at startup. |
 | `SPEEDTEST_CRON_EXPRESSION` | `0 */30 * * * *` | Cron expression (6-field, seconds first) that decides how often the speed test runs. Defaults to every 30 minutes. An invalid expression stops the application at startup instead of silently skipping measurements. |
 | `SPEEDTEST_CLI_ARGS` | `--accept-license --accept-gdpr` | Arguments passed to the Speedtest CLI (only used with the `ookla` provider). Defaults to accepting the license and GDPR prompts, which the CLI requires on first run. Once accepted, the choice is stored and these flags are no longer needed, so you can override the variable with your own arguments, e.g. `--server-id=1234`. |
+| `SPEEDTEST_DOWNLOAD_BYTES` | `7000000` | Bytes requested per download stream (only used with the `cloudflare` provider). Two streams run in parallel, so the total download is twice this value. Must be a positive integer. |
+| `SPEEDTEST_UPLOAD_BYTES` | `8000000` | Bytes uploaded per stream (only used with the `cloudflare` provider). Two streams run in parallel, so the total upload is twice this value. Must be a positive integer. |
 
 ## Development
 
