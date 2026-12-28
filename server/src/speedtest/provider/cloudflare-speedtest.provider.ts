@@ -34,7 +34,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
 
       const ping = await this.measureLatency(signal);
       const download = await this.measureDownloadSpeed(signal);
-      const upload = await this.measureUploadSpeed(signal, ping);
+      const upload = await this.measureUploadSpeed(signal);
 
       return {
         provider: 'cloudflare',
@@ -112,7 +112,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     return bytes;
   }
 
-  private async measureUploadSpeed(signal: AbortSignal, ping: number): Promise<number> {
+  private async measureUploadSpeed(signal: AbortSignal): Promise<number> {
     const body = new Uint8Array(this.config.bytes.upload);
     const startedAt = performance.now();
     const responses = await Promise.all(
@@ -130,8 +130,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       }),
     );
 
-    // Response headers arrive one RTT after the upload finishes.
-    const duration = Math.max(Math.max(...responses) - startedAt - ping, 1);
+    const duration = Math.max(Math.max(...responses) - startedAt, 1);
 
     return (body.byteLength * CloudflareSpeedtestProvider.UPLOAD_STREAMS) / (duration / 1000);
   }
