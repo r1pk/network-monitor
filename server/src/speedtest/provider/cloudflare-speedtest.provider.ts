@@ -13,7 +13,6 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   private static readonly BASE_URL = 'https://speed.cloudflare.com';
   private static readonly WARMUP_BYTES = 10_000;
   private static readonly DOWNLOAD_STREAMS = 2;
-  private static readonly DOWNLOAD_RAMP_UP_FRACTION = 0.5;
   private static readonly UPLOAD_STREAMS = 2;
   private static readonly PING_ATTEMPTS = 3;
 
@@ -35,7 +34,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
 
       const ping = await this.measureLatency(signal);
       const download = await this.measureDownloadSpeed(signal);
-      const upload = await this.measureUploadSpeed(signal, ping);
+      const upload = await this.measureUploadSpeed(signal);
 
       return {
         provider: 'cloudflare',
@@ -79,14 +78,17 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
   }
 
   private async measureDownloadSpeed(signal: AbortSignal): Promise<number> {
-    const samples = await Promise.all(
-      Array.from({ length: CloudflareSpeedtestProvider.DOWNLOAD_STREAMS }, () => this.measureDownloadStream(signal)),
+    const startedAt = performance.now();
+    const bytes = await Promise.all(
+      Array.from({ length: CloudflareSpeedtestProvider.DOWNLOAD_STREAMS }, () => this.downloadStream(signal)),
     );
+    const duration = Math.max(performance.now() - startedAt, 1);
+    const total = bytes.reduce((sum, sample) => sum + sample, 0);
 
-    return samples.reduce((total, sample) => total + sample, 0);
+    return (total * 1000) / duration;
   }
 
-  private async measureDownloadStream(signal: AbortSignal): Promise<number> {
+  private async downloadStream(signal: AbortSignal): Promise<number> {
     const url = `/__down?bytes=${this.config.bytes.download}`;
     const response = await this.request(url, signal);
 
@@ -95,7 +97,6 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
     }
 
     const reader = response.body.getReader();
-    const points: [number, number][] = [];
     let bytes = 0;
 
     for (;;) {
@@ -106,20 +107,12 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       }
 
       bytes += value.byteLength;
-      points.push([bytes, performance.now()]);
     }
 
-    const start = points.find(([value]) => value >= bytes * CloudflareSpeedtestProvider.DOWNLOAD_RAMP_UP_FRACTION);
-    const end = points.at(-1);
-
-    if (!start || !end || end[0] <= start[0] || end[1] <= start[1]) {
-      throw new Error('Cloudflare download was too short to measure');
-    }
-
-    return ((end[0] - start[0]) * 1000) / (end[1] - start[1]);
+    return bytes;
   }
 
-  private async measureUploadSpeed(signal: AbortSignal, ping: number): Promise<number> {
+  private async measureUploadSpeed(signal: AbortSignal): Promise<number> {
     const body = new Uint8Array(this.config.bytes.upload);
     const startedAt = performance.now();
     const responses = await Promise.all(
@@ -137,8 +130,7 @@ export class CloudflareSpeedtestProvider extends SpeedtestProvider {
       }),
     );
 
-    // Response headers arrive one RTT after the upload finishes.
-    const duration = Math.max(Math.max(...responses) - startedAt - ping, 1);
+    const duration = Math.max(Math.max(...responses) - startedAt, 1);
 
     return (body.byteLength * CloudflareSpeedtestProvider.UPLOAD_STREAMS) / (duration / 1000);
   }
